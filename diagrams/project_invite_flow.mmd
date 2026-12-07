@@ -1,0 +1,60 @@
+classDiagram
+    direction TB
+
+    class ProjectHandler {
+        +handle(Message msg, ClientConnection client)
+        #handleGenerateInvite(Message msg, ClientConnection client)
+        #handleJoinByCode(Message msg, ClientConnection client)
+        #broadcastNotification(ProjectID id, string content)
+    }
+
+    class ProjectManager {
+        +regenerateInviteCode(ProjectID id, UserID userId) string
+        +joinProjectByInviteCode(string code, UserID userId, Project& out) bool
+        +userCanManage(ProjectID id, UserID userId) bool
+        +setProjectMemberRole(ProjectID, UserID, UserRole) bool
+    }
+
+    class ServerState {
+        +saveProject(Project& p)
+        +loadProjects() vector~Project~
+        #parseProjectJson(json) Project
+    }
+
+    class Project {
+        -ProjectID id
+        -string name
+        -UserID ownerId
+        -string inviteCode
+        -vector~Layer~ layers
+        -map~UserID, UserRole~ members
+        +addMember(UserID userId, UserRole role)
+    }
+
+    class User {
+        -UserID id
+        -string name
+    }
+
+    class ClientRegistry {
+        +broadcast(Message msg)
+        +getClientSocket(UserID userId)
+    }
+
+    class Message {
+        -string type
+        -json payload
+        -UserID senderId
+    }
+
+    %% Relations (minimal and code-faithful)
+    ProjectHandler ..> ProjectManager : delegates to
+    ProjectManager ..> ServerState : persists via
+    ProjectManager ..> Project : uses
+    ServerState ..> Project : loads/saves
+    ProjectHandler ..> ClientRegistry : notifies via
+    Message ..> ProjectHandler : received by
+
+    %% Notes
+    note for Project "ownerId is a UserID; members is a map<UserID, UserRole>"
+    note for ProjectManager "Only owner can regen codes via userCanManage()"

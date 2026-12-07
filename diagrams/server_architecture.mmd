@@ -1,0 +1,122 @@
+classDiagram
+    direction TB
+
+    class MessageDispatcher {
+        +dispatch(string rawMessage, ClientConnection& client)
+        -PixelUpdateHandler pixelUpdateHandler
+        -ConnectHandler connectHandler
+        -ProjectHandler projectHandler
+        -LayerHandler layerHandler
+        -SpriteHandler spriteHandler
+        -ChatHandler chatHandler
+    }
+
+    class PixelUpdateHandler {
+        -ProjectManager& projectManager
+        +handle(Message message, ClientConnection client)
+    }
+
+    class ConnectHandler {
+        -UserManager& userManager
+        -ProjectManager& projectManager
+        +handle(Message message, ClientConnection client)
+    }
+
+    class ProjectHandler {
+        -ProjectManager& projectManager
+        -ChatManager& chatManager
+        -UserManager& userManager
+        +handle(Message message, ClientConnection client)
+        +broadcastNotification(ProjectID projectId, string content)
+    }
+
+    class LayerHandler {
+        -ProjectManager& projectManager
+        -ChatManager& chatManager
+        -UserManager& userManager
+        +handle(Message message, ClientConnection client)
+    }
+
+    class SpriteHandler {
+        -ProjectManager& projectManager
+        +handle(Message message, ClientConnection client)
+    }
+
+    class ChatHandler {
+        -ChatManager& chatManager
+        -UserManager& userManager
+        -ProjectManager& projectManager
+        +handle(Message message, ClientConnection client)
+        +handleHistory(Message message, ClientConnection client)
+    }
+
+    class ProjectManager {
+        -ServerState& state
+        +createProject(string name, UserID ownerId, Project& createdProject) bool
+        +joinProjectByInviteCode(string inviteCode, UserID userId, Project& outProject) bool
+        +regenerateInviteCode(ProjectID projectId, UserID requestorId, string& outCode) bool
+        +userCanManage(ProjectID projectId, UserID userId) bool
+        +setProjectMemberRole(ProjectID projectId, UserID requestorId, UserID targetUserId, UserRole role) bool
+    }
+
+    class ChatManager {
+        -ServerState& state
+    }
+
+    class UserManager {
+        -ServerState& state
+    }
+
+    class ServerState {
+        +loadUsers() unordered_map~string, User~
+        +saveUsers(unordered_map~string, User~ users) void
+        +loadProjects() vector~Project~
+        +saveProjects(vector~Project~ projects) void
+        +saveProject(Project project) void
+        +loadChatHistory(ProjectID projectId) vector~ChatMessage~
+        +saveChatHistory(ProjectID projectId, vector~ChatMessage~ messages) void
+    }
+
+    class ClientRegistry {
+        +registerClient(ProjectID projectId, ClientConnection* client)
+        +unregisterClient(ProjectID projectId, ClientConnection* client)
+        +getClientsForProject(ProjectID projectId, ClientConnection* excludeClient) vector~ClientConnection*~
+        +clearProject(ProjectID projectId)
+        +unregisterClientFromAllProjects(ClientConnection* client)
+        +getProjectsForClient(ClientConnection* client) vector~ProjectID~
+    }
+
+    class ClientConnection {
+    }
+
+    MessageDispatcher --> PixelUpdateHandler : owns
+    MessageDispatcher --> ConnectHandler : owns
+    MessageDispatcher --> ProjectHandler : owns
+    MessageDispatcher --> LayerHandler : owns
+    MessageDispatcher --> SpriteHandler : owns
+    MessageDispatcher --> ChatHandler : owns
+
+    PixelUpdateHandler --> ProjectManager : member
+    ConnectHandler --> UserManager : member
+    ConnectHandler --> ProjectManager : member
+    ProjectHandler --> ProjectManager : member
+    ProjectHandler --> ChatManager : member
+    ProjectHandler --> UserManager : member
+    LayerHandler --> ProjectManager : member
+    LayerHandler --> ChatManager : member
+    LayerHandler --> UserManager : member
+    SpriteHandler --> ProjectManager : member
+    ChatHandler --> ChatManager : member
+    ChatHandler --> UserManager : member
+    ChatHandler --> ProjectManager : member
+
+    ProjectManager --> ServerState : member
+    ChatManager --> ServerState : member
+    UserManager --> ServerState : member
+
+    ProjectHandler ..> ClientRegistry : broadcasts notifications
+    ClientRegistry ..> ClientConnection : tracks
+
+    note for MessageDispatcher "dispatch() routes rawMessage to the right handler"
+    note for ProjectHandler "broadcastNotification() saves chat notification then sends it through ClientRegistry"
+    note for ClientRegistry "stores active ClientConnection pointers by ProjectID"

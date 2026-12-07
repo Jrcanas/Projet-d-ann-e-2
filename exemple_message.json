@@ -1,0 +1,417 @@
+{
+	"_comment": "Exemples de messages client/serveur pour la gestion de projet.",
+	"_comment_2": "Le format est JSON pur (pas de commentaires //), donc les explications sont dans des champs _comment et justification.",
+	"common_contract": {
+		"_comment": "Rappels communs a tous les cas.",
+		"request_fields": ["type", "request_id", "payload"],
+		"response_fields": ["type", "request_id", "payload"],
+		"rules": [
+			"Le serveur renvoie le meme request_id que la requete.",
+			"payload.status vaut OK ou ERROR.",
+			"Les erreurs metier doivent etre explicites dans payload.message.",
+			"Pour l'instant, PROJECT_LIST retourne seulement les projets dont user_id est proprietaire."
+		]
+	},
+	"cases": [
+		{
+			"case": "PROJECT_CREATE",
+			"_comment": "Creation d'un projet.",
+			"client_request": {
+				"type": "PROJECT_CREATE",
+				"request_id": 1001,
+				"payload": {
+					"user_id": 7,
+					"name": "Mon projet"
+				}
+			},
+			"server_response_ok": {
+				"type": "PROJECT_OK",
+				"request_id": 1001,
+				"payload": {
+					"status": "OK",
+					"message": "Project created successfully",
+					"project": {
+						"id": 42,
+						"name": "Mon projet",
+						"owner_id": 7
+					}
+				}
+			},
+			"server_response_error": {
+				"type": "PROJECT_ERROR",
+				"request_id": 1001,
+				"payload": {
+					"status": "ERROR",
+					"message": "Project name cannot be empty"
+				}
+			},
+			"justification": "Le serveur doit generer l'id, valider le nom, puis renvoyer l'objet cree pour que le client mette a jour son UI."
+		},
+		{
+			"case": "PROJECT_LIST",
+			"_comment": "Liste des projets visibles dans l'accueil (MVP: proprietaire seulement).",
+			"client_request": {
+				"type": "PROJECT_LIST",
+				"request_id": 1002,
+				"payload": {
+					"user_id": 7
+				}
+			},
+			"server_response_ok": {
+				"type": "PROJECT_OK",
+				"request_id": 1002,
+				"payload": {
+					"status": "OK",
+					"projects": [
+						{
+							"id": 42,
+							"name": "Mon projet",
+							"owner_id": 7
+						},
+						{
+							"id": 43,
+							"name": "Tileset",
+							"owner_id": 7
+						}
+					]
+				}
+			},
+			"server_response_error": {
+				"type": "PROJECT_ERROR",
+				"request_id": 1002,
+				"payload": {
+					"status": "ERROR",
+					"message": "Invalid list payload"
+				}
+			},
+			"justification": "Le front a besoin d'une liste compacte pour l'ecran d'accueil. Le filtrage proprietaire simplifie le MVP."
+		},
+		{
+			"case": "PROJECT_JOIN",
+			"_comment": "Ouverture d'un projet par l'utilisateur.",
+			"client_request": {
+				"type": "PROJECT_JOIN",
+				"request_id": 1003,
+				"payload": {
+					"user_id": 7,
+					"project_id": 42
+				}
+			},
+			"server_response_ok": {
+				"type": "PROJECT_OK",
+				"request_id": 1003,
+				"payload": {
+					"status": "OK",
+					"message": "Project opened",
+					"project_id": 42
+				}
+			},
+			"server_response_error": {
+				"type": "PROJECT_ERROR",
+				"request_id": 1003,
+				"payload": {
+					"status": "ERROR",
+					"message": "Access denied or project not found"
+				}
+			},
+			"justification": "Le serveur valide l'acces et peut associer le socket au projet actif pour les etapes collaboratives suivantes."
+		},
+		{
+			"case": "PROJECT_STATE",
+			"_comment": "Recuperation des infos projet + role/capacites.",
+			"client_request": {
+				"type": "PROJECT_STATE",
+				"request_id": 1004,
+				"payload": {
+					"user_id": 7,
+					"project_id": 42
+				}
+			},
+			"server_response_ok": {
+				"type": "PROJECT_OK",
+				"request_id": 1004,
+				"payload": {
+					"status": "OK",
+					"project": {
+						"id": 42,
+						"name": "Mon projet",
+						"owner_id": 7
+					},
+					"permissions": {
+						"role": "OWNER",
+						"can_edit": true
+					}
+				}
+			},
+			"server_response_error": {
+				"type": "PROJECT_ERROR",
+				"request_id": 1004,
+				"payload": {
+					"status": "ERROR",
+					"message": "Access denied or project not found"
+				}
+			},
+			"justification": "Le front doit savoir quoi afficher/activer (outils edition, boutons grises) selon le role."
+		},
+		{
+			"case": "PROJECT_RENAME",
+			"_comment": "Renommer un projet (owner/editor autorises selon vos regles).",
+			"client_request": {
+				"type": "PROJECT_RENAME",
+				"request_id": 1005,
+				"payload": {
+					"user_id": 7,
+					"project_id": 42,
+					"new_name": "Nouveau nom"
+				}
+			},
+			"server_response_ok": {
+				"type": "PROJECT_OK",
+				"request_id": 1005,
+				"payload": {
+					"status": "OK",
+					"message": "Project renamed",
+					"project_id": 42,
+					"new_name": "Nouveau nom"
+				}
+			},
+			"server_response_error": {
+				"type": "PROJECT_ERROR",
+				"request_id": 1005,
+				"payload": {
+					"status": "ERROR",
+					"message": "Rename denied (role too low or invalid name)"
+				}
+			},
+			"justification": "Le nom est une donnee metier: validation serveur obligatoire et retour explicite au client."
+		},
+		{
+			"case": "PROJECT_DELETE",
+			"_comment": "Suppression d'un projet (owner only).",
+			"client_request": {
+				"type": "PROJECT_DELETE",
+				"request_id": 1006,
+				"payload": {
+					"user_id": 7,
+					"project_id": 42
+				}
+			},
+			"server_response_ok": {
+				"type": "PROJECT_OK",
+				"request_id": 1006,
+				"payload": {
+					"status": "OK",
+					"message": "Project deleted",
+					"project_id": 42
+				}
+			},
+			"server_response_error": {
+				"type": "PROJECT_ERROR",
+				"request_id": 1006,
+				"payload": {
+					"status": "ERROR",
+					"message": "Delete denied (owner only)"
+				}
+			},
+			"justification": "Operation destructive, reservee au proprietaire pour eviter une perte de donnees accidentelle."
+		},
+		{
+			"case": "PROJECT_SHARE",
+			"_comment": "Partage d'acces a un utilisateur cible.",
+			"client_request": {
+				"type": "PROJECT_SHARE",
+				"request_id": 1007,
+				"payload": {
+					"user_id": 7,
+					"project_id": 42,
+					"target_user_id": 11,
+					"role": "VIEWER"
+				}
+			},
+			"server_response_ok": {
+				"type": "PROJECT_OK",
+				"request_id": 1007,
+				"payload": {
+					"status": "OK",
+					"message": "Project shared",
+					"project_id": 42,
+					"target_user_id": 11,
+					"role": "VIEWER"
+				}
+			},
+			"server_response_error": {
+				"type": "PROJECT_ERROR",
+				"request_id": 1007,
+				"payload": {
+					"status": "ERROR",
+					"message": "Share denied"
+				}
+			},
+			"justification": "Le role fixe les droits du destinataire des le partage; c'est le coeur de la collaboration."
+		},
+		{
+			"case": "PROJECT_MEMBERS",
+			"_comment": "Lister les membres et leurs roles pour la gestion des permissions.",
+			"client_request": {
+				"type": "PROJECT_MEMBERS",
+				"request_id": 1008,
+				"payload": {
+					"user_id": 7,
+					"project_id": 42
+				}
+			},
+			"server_response_ok": {
+				"type": "PROJECT_OK",
+				"request_id": 1008,
+				"payload": {
+					"status": "OK",
+					"project_id": 42,
+					"members": [
+						{ "user_id": 7, "role": "OWNER" },
+						{ "user_id": 11, "role": "EDITOR" },
+						{ "user_id": 12, "role": "VIEWER" }
+					]
+				}
+			},
+			"server_response_error": {
+				"type": "PROJECT_ERROR",
+				"request_id": 1008,
+				"payload": {
+					"status": "ERROR",
+					"message": "Access denied"
+				}
+			},
+			"justification": "Permet d'afficher la page de permissions et de preparer les actions role set/remove."
+		},
+		{
+			"case": "PROJECT_ROLE_SET",
+			"_comment": "Modifier le role d'un membre (owner only dans vos regles).",
+			"client_request": {
+				"type": "PROJECT_ROLE_SET",
+				"request_id": 1009,
+				"payload": {
+					"user_id": 7,
+					"project_id": 42,
+					"target_user_id": 11,
+					"role": "VIEWER"
+				}
+			},
+			"server_response_ok": {
+				"type": "PROJECT_OK",
+				"request_id": 1009,
+				"payload": {
+					"status": "OK",
+					"message": "Role updated",
+					"project_id": 42,
+					"target_user_id": 11,
+					"role": "VIEWER"
+				}
+			},
+			"server_response_error": {
+				"type": "PROJECT_ERROR",
+				"request_id": 1009,
+				"payload": {
+					"status": "ERROR",
+					"message": "Role update denied (owner only)"
+				}
+			},
+			"justification": "Le role gouverne toutes les permissions; l'owner est la source d'autorite pour ces changements."
+		},
+		{
+			"case": "PROJECT_LEAVE",
+			"_comment": "Cas utile selon votre cahier des charges (pas toujours implemente dans le code actuel).",
+			"client_request": {
+				"type": "PROJECT_LEAVE",
+				"request_id": 1010,
+				"payload": {
+					"user_id": 11,
+					"project_id": 42
+				}
+			},
+			"server_response_ok": {
+				"type": "PROJECT_OK",
+				"request_id": 1010,
+				"payload": {
+					"status": "OK",
+					"message": "Access removed for user",
+					"project_id": 42
+				}
+			},
+			"server_response_error": {
+				"type": "PROJECT_ERROR",
+				"request_id": 1010,
+				"payload": {
+					"status": "ERROR",
+					"message": "Leave denied"
+				}
+			},
+			"justification": "Tous les roles peuvent quitter selon vos regles; cela retire l'acces et nettoie l'etat runtime."
+		},
+		{
+			"case": "PROJECT_DUPLICATE",
+			"_comment": "Cas utile selon votre cahier des charges (pas toujours implemente dans le code actuel).",
+			"client_request": {
+				"type": "PROJECT_DUPLICATE",
+				"request_id": 1011,
+				"payload": {
+					"user_id": 11,
+					"project_id": 42,
+					"new_name": "Copie Projet 42"
+				}
+			},
+			"server_response_ok": {
+				"type": "PROJECT_OK",
+				"request_id": 1011,
+				"payload": {
+					"status": "OK",
+					"message": "Project duplicated",
+					"project": {
+						"id": 77,
+						"name": "Copie Projet 42",
+						"owner_id": 11
+					}
+				}
+			},
+			"server_response_error": {
+				"type": "PROJECT_ERROR",
+				"request_id": 1011,
+				"payload": {
+					"status": "ERROR",
+					"message": "Duplicate denied"
+				}
+			},
+			"justification": "Le duplicateur devient owner du nouveau projet et seul a y avoir acces initialement."
+		},
+		{
+			"case": "PROJECT_EXPORT",
+			"_comment": "Cas utile selon votre cahier des charges (pas toujours implemente dans le code actuel).",
+			"client_request": {
+				"type": "PROJECT_EXPORT",
+				"request_id": 1012,
+				"payload": {
+					"user_id": 11,
+					"project_id": 42,
+					"format": "png"
+				}
+			},
+			"server_response_ok": {
+				"type": "PROJECT_OK",
+				"request_id": 1012,
+				"payload": {
+					"status": "OK",
+					"message": "Export queued",
+					"project_id": 42
+				}
+			},
+			"server_response_error": {
+				"type": "PROJECT_ERROR",
+				"request_id": 1012,
+				"payload": {
+					"status": "ERROR",
+					"message": "Export denied"
+				}
+			},
+			"justification": "L'export est autorise a tous les roles dans votre spec; operation potentiellement asynchrone."
+		}
+	]
+}
